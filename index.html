@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>야구노트</title>
+    
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <style>
+        :root { 
+            --bg-color: #f8fafc; --card-bg: #ffffff; --border-color: #e2e8f0; 
+            --text-main: #0f172a; --text-sub: #64748b; --accent-color: #2563eb; 
+            --news-bg: #eff6ff; --tag-bg: #f1f5f9; --highlight-bg: #fef3c7; --highlight-border: #f59e0b;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a; --card-bg: #1e293b; --border-color: #334155; 
+            --text-main: #f8fafc; --text-sub: #94a3b8; --accent-color: #60a5fa; 
+            --news-bg: #172554; --tag-bg: #334155; --highlight-bg: #78350f; --highlight-border: #d97706;
+        }
+
+        * { box-sizing: border-box; transition: background-color 0.2s, color 0.2s; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg-color); color: var(--text-main); padding: 20px; max-width: 1200px; margin: 0 auto; }
+        
+        .app-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; }
+        .app-logo { font-size: 24px; font-weight: 900; }
+        
+        .header-controls { display: flex; gap: 10px; align-items: center; }
+        .header-controls button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-weight: 700; cursor: pointer; }
+        
+        .nav-tabs { display: flex; gap: 6px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; overflow-x: auto; }
+        .nav-tab-btn { background: none; border: none; padding: 10px 14px; font-size: 14px; font-weight: 700; color: var(--text-sub); cursor: pointer; border-radius: 8px; white-space: nowrap; }
+        .nav-tab-btn.active { background: var(--text-main); color: var(--bg-color); }
+        .tab-panel { display: none; } .tab-panel.active { display: block; }
+
+        .master-section-header { 
+            font-size: 18px; font-weight: 900; margin: 20px 0 12px 0; padding: 14px 18px; 
+            background: var(--card-bg); border: 2px solid var(--accent-color); border-radius: 10px;
+            display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;
+        }
+        .master-section-header:hover { background: var(--news-bg); }
+
+        .btn-toggle-all { padding: 6px 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-main); font-weight: 700; cursor: pointer; font-size: 12px; }
+
+        .accordion-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+        .accordion-header { display: flex; justify-content: space-between; padding: 16px 20px; background: var(--bg-color); align-items: center; cursor: pointer; user-select: none; }
+        .accordion-header:hover { background: var(--border-color); }
+        .accordion-title { font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+        .accordion-body { padding: 15px 20px; border-top: 1px solid var(--border-color); display: block; }
+        
+        .sub-league-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; margin: 10px 0; overflow: hidden; }
+        .sub-league-header { padding: 12px 16px; background: var(--tag-bg); font-weight: 800; font-size: 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; }
+        .sub-league-header:hover { background: var(--news-bg); }
+        .sub-league-body { padding: 12px 16px; border-top: 1px solid var(--border-color); }
+
+        .tier-header { font-size: 14px; font-weight: 700; cursor: pointer; padding: 10px 0; display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-color); margin-top: 8px; margin-bottom: 8px; user-select: none; }
+
+        .collapsed { display: none !important; }
+        .arrow-icon { font-size: 12px; transition: transform 0.2s; display: inline-block; }
+        .arrow-icon.collapsed-arrow { transform: rotate(-90deg); }
+
+        .news-box { margin-bottom: 15px; padding: 12px; background: var(--news-bg); border-radius: 8px; border-left: 4px solid var(--accent-color); }
+        .news-box a { display: block; color: var(--text-main); text-decoration: none; font-size: 13px; font-weight: 600; margin: 4px 0; }
+        
+        .team-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; margin-top: 6px; }
+        .team-badge { background: var(--tag-bg); color: var(--text-main); padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; border: 1px solid var(--border-color); }
+        .team-badge.my-team { border: 2px solid var(--accent-color); color: var(--accent-color); background: var(--news-bg); }
+
+        .btn-live-link { display: inline-block; padding: 6px 12px; background: var(--news-bg); color: var(--accent-color); font-size: 12px; font-weight: 800; border-radius: 6px; text-decoration: none; border: 1px solid var(--border-color); }
+
+        /* 💡 캘린더 스타일 및 리그별 고유 색상 */
+        .cal-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .cal-nav-group { display: flex; align-items: center; gap: 8px; }
+        .cal-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font-weight: 800; cursor: pointer; }
+        .cal-btn:hover { background: var(--news-bg); }
+        .cal-select { padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; min-width: 150px; background: var(--card-bg); color: var(--text-main); font-weight: 700; }
+        .calendar-header-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 800; margin-bottom: 8px; color: var(--text-sub); }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+        
+        .cal-cell { border: 1px solid var(--border-color); background: var(--card-bg); border-radius: 8px; min-height: 100px; padding: 8px; cursor: pointer; position: relative; }
+        .cal-cell:hover { border-color: var(--accent-color); background: var(--news-bg); }
+        .cal-date { font-weight: 800; font-size: 12px; color: var(--text-sub); border-bottom: 1px solid var(--border-color); padding-bottom: 4px; margin-bottom: 4px; }
+        
+        /* 🎨 캘린더 리그별 이벤트 카드 색상 구분 정의 */
+        .cal-event { font-size: 11px; padding: 4px 6px; border-radius: 4px; margin-top: 4px; font-weight: 700; word-break: keep-all; border: 1px solid transparent; }
+        .cal-event.league-kbo { background: rgba(239, 68, 68, 0.15); color: #ef4444; border-color: rgba(239, 68, 68, 0.4); }
+        .cal-event.league-mlb { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border-color: rgba(59, 130, 246, 0.4); }
+        .cal-event.league-npb { background: rgba(16, 185, 129, 0.15); color: #10b981; border-color: rgba(16, 185, 129, 0.4); }
+        .cal-event.league-intl { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); }
+        .cal-event.league-ama { background: rgba(168, 85, 247, 0.15); color: #a855f7; border-color: rgba(168, 85, 247, 0.4); }
+
+        .cal-no-event { font-size: 10px; color: var(--text-sub); opacity: 0.6; margin-top: 8px; text-align: center; font-weight: 600; }
+
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:none; justify-content:center; align-items:center; z-index:1000; }
+        .modal-overlay.active { display:flex; }
+        .modal-box { background:var(--card-bg); border:2px solid var(--accent-color); border-radius:12px; padding:20px; width:90%; max-width:620px; max-height:80vh; overflow-y:auto; }
+        .modal-header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:10px; margin-bottom:15px; }
+        .modal-title { font-size:18px; font-weight:900; }
+        .modal-close { background:none; border:none; font-size:20px; font-weight:900; color:var(--text-main); cursor:pointer; }
+        .match-card { background:var(--bg-color); border:1px solid var(--border-color); border-radius:8px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+        .match-stadium-tag { font-size:11px; color:var(--text-sub); margin-top:4px; font-weight:700; display:flex; align-items:center; gap:3px; }
+
+        .stat-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+        .stat-link-btn { display: block; text-align: center; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; text-decoration: none; color: var(--text-main); font-weight: 700; font-size: 12px; }
+
+        .rule-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 10px; }
+        .rule-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; }
+        .rule-title { font-weight: 800; font-size: 15px; border-bottom: 2px solid var(--accent-color); padding-bottom: 6px; margin-bottom: 10px; color: var(--accent-color); }
+        .rule-item { font-size: 13px; line-height: 1.6; margin-bottom: 8px; color: var(--text-main); }
+        .rule-highlight { background: var(--highlight-bg); border-left: 3px solid var(--highlight-border); padding: 6px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; margin-top: 6px; }
+
+        .player-stat-box { background: var(--card-bg); border: 2px solid var(--accent-color); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+        .player-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 12px; }
+        .stat-grid-extended { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; text-align: center; }
+        .stat-card-item { background: var(--tag-bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; }
+        .stat-card-item:hover { border-color: var(--accent-color); }
+        .stat-card-item.highlight-stat { background: var(--news-bg); border: 1px solid var(--accent-color); }
+        .stat-val { font-size: 17px; font-weight: 900; color: var(--accent-color); }
+        .stat-lbl { font-size: 11px; font-weight: 700; color: var(--text-sub); }
+
+        .stat-glossary-box { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 20px; font-size: 12px; line-height: 1.6; }
+        .glossary-item { margin-bottom: 6px; }
+        .glossary-title { font-weight: 800; color: var(--accent-color); display: inline-block; min-width: 70px; }
+
+        .hof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
+        .hof-card { background: var(--card-bg); border: 1px solid var(--border-color); padding: 14px; border-radius: 10px; border-top: 3px solid var(--accent-color); }
+        .hof-team { font-weight: 900; font-size: 15px; margin-bottom: 8px; color: var(--text-main); }
+        .hof-num-tag { background: var(--highlight-bg); border: 1px solid var(--highlight-border); color: var(--text-main); padding: 5px 9px; border-radius: 6px; font-weight: 800; font-size: 12px; display: inline-block; margin: 3px 2px; }
+    </style>
+</head>
+<body>
+    <div class="app-header">
+        <div class="app-logo">야구노트</div>
+        <div class="header-controls">
+            <button onclick="openMyTeamModal()">⚾ 마이팀 선택</button>
+            <button id="theme-btn" onclick="toggleTheme()">🌙</button>
+        </div>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="nav-tab-btn active" onclick="switchTab('tab-scores', this)">리그 & 구단 / 라이브</button>
+        <button class="nav-tab-btn" onclick="switchTab('tab-calendar', this)">일정 / 캘린더</button>
+        <button class="nav-tab-btn" onclick="switchTab('tab-stats', this)">스탯 및 실시간 검색</button>
+        <button class="nav-tab-btn" onclick="switchTab('tab-hof', this)">영구결번 & 명예의 전당</button>
+        <button class="nav-tab-btn" onclick="switchTab('tab-rules', this)">대회 규정 / 구단</button>
+    </div>
+
+    <!-- 1️⃣ 리그 & 소속 팀 탭 -->
+    <div id="tab-scores" class="tab-panel active">
+        <div class="master-section-header" onclick="toggleElem('scores-container', 'master-sec1-arrow')">
+            <span>
+                <span id="master-sec1-arrow" class="arrow-icon">▼</span>
+                <span>⚾ 글로벌 리그 & 소속 구단</span>
+            </span>
+            <button class="btn-toggle-all" onclick="event.stopPropagation(); toggleAllLeagues();">📁 리그 전체 펼치기/접기</button>
+        </div>
+        <div id="scores-container"></div>
+    </div>
+    
+    <!-- 2️⃣ 캘린더 탭 -->
+    <div id="tab-calendar" class="tab-panel">
+        <div class="cal-toolbar">
+            <div class="cal-nav-group">
+                <button class="cal-btn" onclick="changeMonth(-1)">◀ 이전달</button>
+                <div id="cal-title-date" style="font-size: 18px; font-weight: 900; min-width: 140px; text-align: center;">🗓️ 2026년 11월</div>
+                <button class="cal-btn" onclick="changeMonth(1)">다음달 ▶</button>
+            </div>
+            
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select class="cal-select" id="cal-league-filter" onchange="onCalLeagueChange()">
+                    <option value="ALL">🌐 전체 리그 / 대회</option>
+                    <option value="KBO">🇰🇷 KBO 프로야구 & 포스트시즌</option>
+                    <option value="MLB">🇺🇸 MLB 메이저리그 & 포스트시즌</option>
+                    <option value="NPB">🇯🇵 NPB 일본야구 & 클라이맥스</option>
+                    <option value="INTL">🏆 국제대회 (APBC / WBC / U-23 / 아시안게임)</option>
+                    <option value="AMA">🏫 고교야구</option>
+                </select>
+
+                <select class="cal-select" id="cal-team-filter" onchange="renderCalendar()">
+                    <option value="ALL">⚾ 전체 구단 / 국가</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 🎨 범례(Legend) 추가 -->
+        <div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; font-size:12px; font-weight:800; background:var(--card-bg); padding:8px 12px; border-radius:8px; border:1px solid var(--border-color);">
+            <span style="color:var(--text-sub);">💡 리그별 색상:</span>
+            <span style="color:#ef4444;">🔴 KBO</span>
+            <span style="color:#3b82f6;">🔵 MLB</span>
+            <span style="color:#10b981;">🟢 NPB</span>
+            <span style="color:#f59e0b;">🟡 국제대회</span>
+            <span style="color:#a855f7;">🟣 고교야구</span>
+        </div>
+
+        <div class="calendar-header-days">
+            <div style="color:#ef4444;">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div style="color:#2563eb;">토</div>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+    </div>
+
+    <!-- 3️⃣ 스탯 및 실시간 검색 탭 -->
+    <div id="tab-stats" class="tab-panel">
+        <div style="display:flex; gap:10px; margin-bottom:15px;">
+            <input type="text" id="player-search" placeholder="선수 이름 입력 (예: 김도영, 구자욱, 오타니, 오승환, 류현진)" style="flex:1; padding:12px; border-radius:8px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); font-weight:700;">
+            <button onclick="searchPlayer()" style="padding:12px 24px; border-radius:8px; border:none; background:var(--accent-color); color:#fff; cursor:pointer; font-weight:800;">세이버메트릭스 검색</button>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('stat-glossary-body', 'glossary-arrow')">
+                <div class="accordion-title"><span id="glossary-arrow" class="arrow-icon">▼</span><span>📘 야구 세이버메트릭스 주요 스탯 용어 백과사전 (터치하여 열기)</span></div>
+            </div>
+            <div id="stat-glossary-body" class="accordion-body collapsed">
+                <div class="stat-glossary-box">
+                    <div style="font-weight:900; margin-bottom:8px; color:var(--text-main); border-bottom:1px solid var(--border-color); padding-bottom:4px;">⚾ 타자 주요 세이버메트릭스 지표</div>
+                    <div class="glossary-item"><span class="glossary-title">• wRC+</span> <strong>조정 득점 창출력:</strong> 구장과 리그 환경을 보정한 득점 창출 능력 (100 = 리그 평균 기준)</div>
+                    <div class="glossary-item"><span class="glossary-title">• WAR</span> <strong>대체 선수 대비 승리 기여도:</strong> 선수가 팀 승리에 얼마나 직접적으로 기여했는가 보여주는 종합 수치</div>
+                    <div class="glossary-item"><span class="glossary-title">• ISO</span> <strong>순장타율 (장타율-타율):</strong> 단타를 제외하고 순수한 장타(2루타 이상)를 만들어내는 타자의 거포 파워 지표</div>
+                    <div class="glossary-item"><span class="glossary-title">• BABIP</span> <strong>인플레이 타구 타율:</strong> 홈런/삼진을 제외한 타구가 안타가 되는 확률 (운 및 수비 범위 반영)</div>
+                    <div class="glossary-item"><span class="glossary-title">• BB/K</span> <strong>볼넷/삼진 비:</strong> 1개의 삼진을 당하는 동안 볼넷을 얻어내는 비율 (선구안과 선구 능력)</div>
+
+                    <div style="font-weight:900; margin:12px 0 8px 0; color:var(--text-main); border-bottom:1px solid var(--border-color); padding-bottom:4px;">⚾ 투수 주요 세이버메트릭스 지표</div>
+                    <div class="glossary-item"><span class="glossary-title">• FIP</span> <strong>수비 무관 평균자책점:</strong> 야수 수비 도움을 제외하고 홈런, 볼넷, 삼진만으로 계산한 투수의 순수 피칭 실력</div>
+                    <div class="glossary-item"><span class="glossary-title">• ERA+</span> <strong>조정 평균자책점:</strong> 리그와 구장의 편차를 보정한 자책점 지표 (100 = 리그 평균, 높을수록 우수)</div>
+                    <div class="glossary-item"><span class="glossary-title">• WHIP</span> <strong>이닝당 출루 허용률:</strong> (피안타 + 볼넷) / 이닝. 1이닝당 주자를 몇 명 내보내는지 수치화</div>
+                    <div class="glossary-item"><span class="glossary-title">• K/9 & BB/9</span> <strong>9이닝당 삼진/볼넷:</strong> 투수가 9이닝을 던졌을 때 평균적으로 삼진과 볼넷을 몇 개 내주는지 수치</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="search-result"></div>
+
+        <div class="master-section-header" style="margin-top:20px;" onclick="toggleElem('stats-master-container', 'master-sec-stats-arrow')">
+            <span><span id="master-sec-stats-arrow" class="arrow-icon">▼</span><span>📊 글로벌 야구 전문 스탯 센터 바로가기</span></span>
+        </div>
+
+        <div id="stats-master-container">
+            <div class="accordion-card">
+                <div class="accordion-header" onclick="toggleElem('stats-kbo-body', 'stats-kbo-arrow')">
+                    <div class="accordion-title"><span id="stats-kbo-arrow" class="arrow-icon">▼</span><span>🇰🇷 KBO 전문 기록실</span></div>
+                </div>
+                <div id="stats-kbo-body" class="accordion-body">
+                    <div class="stat-links">
+                        <a href="http://www.statiz.co.kr/" target="_blank" class="stat-link-btn">📊 스탯티즈 (Statiz 세이버)</a>
+                        <a href="https://www.koreabaseball.com/Record/Player/Search.aspx" target="_blank" class="stat-link-btn">⚾ KBO 공식 기록실</a>
+                        <a href="https://sports.naver.com/kbaseball/record/index" target="_blank" class="stat-link-btn">📰 네이버 야구 기록센터</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-card">
+                <div class="accordion-header" onclick="toggleElem('stats-mlb-body', 'stats-mlb-arrow')">
+                    <div class="accordion-title"><span id="stats-mlb-arrow" class="arrow-icon">▼</span><span>🇺🇸 MLB 메이저리그 전문 기록실</span></div>
+                </div>
+                <div id="stats-mlb-body" class="accordion-body">
+                    <div class="stat-links">
+                        <a href="https://www.baseball-reference.com/" target="_blank" class="stat-link-btn">📈 Baseball Reference</a>
+                        <a href="https://www.fangraphs.com/" target="_blank" class="stat-link-btn">🧪 FanGraphs (세이버메트릭스)</a>
+                        <a href="https://baseballsavant.mlb.com/" target="_blank" class="stat-link-btn">🎯 Baseball Savant (스탯캐스트)</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-card">
+                <div class="accordion-header" onclick="toggleElem('stats-npb-body', 'stats-npb-arrow')">
+                    <div class="accordion-title"><span id="stats-npb-arrow" class="arrow-icon">▼</span><span>🇯🇵 NPB 일본프로야구 전문 스탯 / 기록실</span></div>
+                </div>
+                <div id="stats-npb-body" class="accordion-body">
+                    <div class="stat-links">
+                        <a href="https://npbstats.com/kor/" target="_blank" class="stat-link-btn">📊 NPB STATS (한국어 지원)</a>
+                        <a href="https://1point02.jp/" target="_blank" class="stat-link-btn">🧪 1point02 (Delta 세이버)</a>
+                        <a href="https://npb.jp/bis/stats/" target="_blank" class="stat-link-btn">⚾ NPB 공식 기록실</a>
+                        <a href="https://baseball.yahoo.co.jp/npb/stats/" target="_blank" class="stat-link-btn">🇯🇵 야후재팬 NPB 스탯</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-card">
+                <div class="accordion-header" onclick="toggleElem('stats-ama-body', 'stats-ama-arrow')">
+                    <div class="accordion-title"><span id="stats-ama-arrow" class="arrow-icon">▼</span><span>🏫 고교야구 & 아마추어 공식 기록실</span></div>
+                </div>
+                <div id="stats-ama-body" class="accordion-body">
+                    <div class="stat-links">
+                        <a href="https://www.korea-baseball.com/" target="_blank" class="stat-link-btn">KBA 대한야구소프트볼협회</a>
+                        <a href="https://www.gameone.co.kr/" target="_blank" class="stat-link-btn">⚾ 게임원 (고교/아마추어 기록)</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4️⃣ 영구결번 & 명예의 전당 탭 -->
+    <div id="tab-hof" class="tab-panel">
+        <div class="master-section-header" onclick="toggleElem('hof-kbo-container', 'hof-sec1-arrow')">
+            <span>
+                <span id="hof-sec1-arrow" class="arrow-icon">▼</span>
+                <span>KBO 구단별 공식 영구결번</span>
+            </span>
+            <a href="https://search.naver.com/search.naver?query=KBO+40주년+레전드+40인" target="_blank" class="btn-live-link" onclick="event.stopPropagation();">KBO 레전드 40인 ➔</a>
+        </div>
+        <div id="hof-kbo-container" class="hof-grid"></div>
+
+        <div class="master-section-header" style="margin-top:30px;" onclick="toggleElem('hof-npb-container', 'hof-sec2-arrow')">
+            <span>
+                <span id="hof-sec2-arrow" class="arrow-icon">▼</span>
+                <span>NPB 일본프로야구 12개 구단 영구결번 & 준결번</span>
+            </span>
+            <a href="https://baseball-museum.or.jp/" target="_blank" class="btn-live-link" onclick="event.stopPropagation();">일본 야구전당 박물관 ➔</a>
+        </div>
+        <div id="hof-npb-container" class="hof-grid"></div>
+
+        <div class="master-section-header" style="margin-top:30px;" onclick="toggleElem('hof-mlb-container', 'hof-sec3-arrow')">
+            <span>
+                <span id="hof-sec3-arrow" class="arrow-icon">▼</span>
+                <span>MLB 전구단 영구결번 & 명예의 전당 (Cooperstown)</span>
+            </span>
+        </div>
+        <div id="hof-mlb-container" class="accordion-card" style="padding:16px;">
+            <div style="font-size:14px; font-weight:800; margin-bottom:10px; color:#ef4444;">
+                ⚾ 전구단 공통 영구결번: No.42 재키 로빈슨 (Jackie Robinson)
+            </div>
+            <div style="font-size:13px; line-height:1.6; color:var(--text-sub); margin-bottom:15px;">
+                MLB 30개 전 구단은 인종 장벽을 깬 재키 로빈슨의 위대한 업적을 기리기 위해 42번을 전 구단 공통 영구결번으로 지정했습니다.<br>
+                • 대표 영구결번: NYY (No.2 지터, No.3 루스, No.4 게릭), LAD (No.32 코팩스, No.34 발렌수엘라)
+            </div>
+            <div class="stat-links">
+                <a href="https://baseballhall.org/" target="_blank" class="stat-link-btn">MLB 명예의 전당 공식 웹사이트 (Cooperstown)</a>
+                <a href="https://www.mlb.com/history/hall-of-fame" target="_blank" class="stat-link-btn">MLB 공식 HOF 헌액자 검색</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5️⃣ 규정 탭 -->
+    <div id="tab-rules" class="tab-panel">
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-highschool-all', 'rule-arrow-hs-all')">
+                <div class="accordion-title"><span id="rule-arrow-hs-all" class="arrow-icon">▼</span><span>🏫 1. 전국 고교야구 규정 & 5대 전국대회 가이드</span></div>
+            </div>
+            <div id="rule-body-highschool-all" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">⚾ 투구 수 제한 및 의무 휴식일 (KBA)</div>
+                        <div class="rule-item">• <strong>1일 최대 투구 수:</strong> 105구 (타석 도중 달성 시 해당 타자 완료까지 가능)</div>
+                        <div class="rule-item">• <strong>1~30구:</strong> 의무 휴식일 없음</div>
+                        <div class="rule-item">• <strong>31~45구:</strong> 1일 휴식 | <strong>46~60구:</strong> 2일 휴식</div>
+                        <div class="rule-item">• <strong>61~75구:</strong> 3일 휴식 | <strong>76구 이상:</strong> 4일 휴식</div>
+                        <div class="rule-highlight">⚠️ 2일 연속 투구 시 최대 50구 제한, 3일 연속 투구 엄격 금지</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">⏱️ 콜드게임 & 승부치기</div>
+                        <div class="rule-item">• <strong>콜드게임:</strong> 5회 10점, 7회 7점 차 이상 (결승전 미적용)</div>
+                        <div class="rule-item">• <strong>승부치기:</strong> 9회 무승부 시 10회부터 무사 1, 2루 시작</div>
+                        <div class="rule-item">• <strong>배트 규정:</strong> KBA 인증 나무 배트 전용 사용</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🏆 5대 메이저 전국대회 특징</div>
+                        <div class="rule-item">• <strong>신세계 이마트배(3~4월):</strong> 전국 전 학교 참가 개막 토너먼트</div>
+                        <div class="rule-item">• <strong>황금사자기(5월):</strong> 주말리그 전반기 상위 팀 진출</div>
+                        <div class="rule-item">• <strong>청룡기(6~7월):</strong> 최고 역사와 전통의 최고 권위 대회</div>
+                        <div class="rule-item">• <strong>봉황대기(8월):</strong> 조건 없는 전 팀 무제한 토너먼트</div>
+                        <div class="rule-item">• <strong>대통령배(7~8월):</strong> 주말리그 및 주요 대회 상위 라운더 왕중왕전</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-draft', 'rule-arrow-draft')">
+                <div class="accordion-title"><span id="rule-arrow-draft" class="arrow-icon">▼</span><span>🎯 2. 글로벌 리그 신인 드래프트 주요 규정</span></div>
+            </div>
+            <div id="rule-body-draft" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">🇰🇷 KBO 드래프트 규정</div>
+                        <div class="rule-item">• 11라운드 전면 드래프트 (전년도 순위 역순 직열 방식)</div>
+                        <div class="rule-item">• 4년제 대학 2학년 대상 얼리 드래프트 자격 부여</div>
+                        <div class="rule-item">• 구단 간 최대 2장의 지명권 트레이드 허용</div>
+                        <div class="rule-highlight">⚠️ 지명 후 계약 거부 시 2년간 KBO 소속 구단 입단 금지</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🇺🇸 MLB Rule 4 & Rule 5 드래프트</div>
+                        <div class="rule-item">• <strong>Rule 4:</strong> 20라운드 진행 및 상위 순번 추첨(Lottery)제 적용</div>
+                        <div class="rule-item">• <strong>Slot Money:</strong> 라운드별 추천 계약금 상한선 지정</div>
+                        <div class="rule-item">• <strong>Rule 5:</strong> 40인 미보호 4~5년 차 마이너리거 대상 지명</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🇯🇵 NPB 드래프트 회의 (동시 지명)</div>
+                        <div class="rule-item">• 1라운드는 12개 구단이 지명 희망 선수를 동시 제출</div>
+                        <div class="rule-item">• 경합 발생 시 구단 대표가 제비뽑기(추첨)로 계약권 획득</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-u23-youth', 'rule-arrow-u23')">
+                <div class="accordion-title"><span id="rule-arrow-u23" class="arrow-icon">▼</span><span>⚾ 3. WBSC U-23 야구 월드컵 & U-18 청소년 대표팀 규정</span></div>
+            </div>
+            <div id="rule-body-u23-youth" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">🏆 WBSC U-23 야구 월드컵 주요 규정</div>
+                        <div class="rule-item">• <strong>참가 자격:</strong> 만 23세 이하 프로 및 아마추어 선수 (선수단 24명)</div>
+                        <div class="rule-item">• <strong>정규 이닝:</strong> 7이닝제 경기 진행 (8회부터 무사 1, 2루 승부치기)</div>
+                        <div class="rule-item">• <strong>피치클락 적용:</strong> 주자 없을 때 20초 이내 투구 의무화</div>
+                        <div class="rule-highlight">💡 5회 10점 차 이상 콜드게임 적용</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🏫 U-18 세계 청소년 야구 선수권 대회</div>
+                        <div class="rule-item">• <strong>참가 자격:</strong> 만 18세 이하 고교 및 유스 최고 선수들 선발</div>
+                        <div class="rule-item">• <strong>나무 배트:</strong> 국제 KBA/WBSC 승인 나무 배트 전용 사용</div>
+                        <div class="rule-item">• <strong>투구수 제한:</strong> 고교 선수 보호를 위한 WBSC 연령별 투구수 제한 준수</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-postseason', 'rule-arrow-ps')">
+                <div class="accordion-title"><span id="rule-arrow-ps" class="arrow-icon">▼</span><span>🍂 4. 리그별 가을야구 (포스트시즌) 진행 규정</span></div>
+            </div>
+            <div id="rule-body-postseason" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">🇰🇷 KBO 포스트시즌 (5단계 Step-ladder)</div>
+                        <div class="rule-item">• <strong>와일드카드(4위 vs 5위):</strong> 4위 팀 1승 어드밴티지</div>
+                        <div class="rule-item">• <strong>준플레이오프:</strong> 3위 vs WC 승자 (3선승제)</div>
+                        <div class="rule-item">• <strong>플레이오프:</strong> 2위 vs 준PO 승자 (3선승제)</div>
+                        <div class="rule-item">• <strong>한국시리즈:</strong> 1위 vs PO 승자 (4선승제)</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🇺🇸 MLB 포스트시즌 (12개 팀 토너먼트)</div>
+                        <div class="rule-item">• <strong>와일드카드 시리즈:</strong> 3전 2선승제</div>
+                        <div class="rule-item">• <strong>디비전 시리즈:</strong> 5전 3선승제 (상위 2개 지구 우승팀 직행)</div>
+                        <div class="rule-item">• <strong>챔피언십 & 월드시리즈:</strong> 7전 4선승제</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🇯🇵 NPB 클라이맥스 시리즈 & 재팬시리즈</div>
+                        <div class="rule-item">• <strong>퍼스트 스테이지:</strong> 리그 2위 vs 3위 (3전 2선승제)</div>
+                        <div class="rule-item">• <strong>파이널 스테이지:</strong> 리그 1위 vs 퍼스트 승자 (1위 팀 1승 어드밴티지, 6전 4선승제)</div>
+                        <div class="rule-item">• <strong>재팬시리즈:</strong> 센트럴 챔피언 vs 퍼시픽 챔피언 (7전 4선승제)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-apbc-olympic', 'rule-arrow-apbc')">
+                <div class="accordion-title"><span id="rule-arrow-apbc" class="arrow-icon">▼</span><span>🏅 5. APBC & 올림픽 야구 출전권 획득 규정</span></div>
+            </div>
+            <div id="rule-body-apbc-olympic" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">🌏 APBC (아시아 프로야구 챔피언십)</div>
+                        <div class="rule-item">• <strong>참가 4개국:</strong> 대한민국, 일본, 대만, 호주</div>
+                        <div class="rule-item">• <strong>자격 요건:</strong> 24세 이하 (U-24) 또는 입단 3년 차 이하 유망주</div>
+                        <div class="rule-item">• <strong>와일드카드:</strong> 제한 없는 와일드카드 선수 3명 탑재 가능</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">🥇 올림픽 야구 본선 출전권 획득 체계</div>
+                        <div class="rule-item">• <strong>개최국 자격:</strong> 개최국 1개국 자동 진출</div>
+                        <div class="rule-item">• <strong>프리미어12 연계:</strong> 아시아/오세아니아 1위 + 아메리카 1위 직행</div>
+                        <div class="rule-item">• <strong>최종 예선:</strong> 대륙별 차순위 6개국 단판 토너먼트 진행</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-card">
+            <div class="accordion-header" onclick="toggleElem('rule-body-intl-detail', 'rule-arrow-intl-d')">
+                <div class="accordion-title"><span id="rule-arrow-intl-d" class="arrow-icon">▼</span><span>🌍 6. WBC & 프리미어12 본선 참가국 및 세부 룰</span></div>
+            </div>
+            <div id="rule-body-intl-detail" class="accordion-body">
+                <div class="rule-card-grid">
+                    <div class="rule-box">
+                        <div class="rule-title">🏆 WBSC 프리미어12 vs WBC 비교</div>
+                        <div class="rule-item">• <strong>WBC(20개국):</strong> MLB 40인 로스터 현역 탑스타 전원 참가</div>
+                        <div class="rule-item">• <strong>프리미어12(12개국):</strong> WBSC 상위 12개국 / MLB 40인 출전 불가</div>
+                        <div class="rule-item">• <strong>주요 참가국:</strong> 한국 🇰🇷, 일본 🇯🇵, 대만 🇹🇼, 미국 🇺🇸, 멕시코 🇲🇽, 베네수엘라 🇻🇪, 쿠바 🇨🇺, 도미니카 🇩🇴</div>
+                    </div>
+                    <div class="rule-box">
+                        <div class="rule-title">⏱️ 주요 대회 투구 수 제한 & 승부치기</div>
+                        <div class="rule-item">• <strong>투구 수:</strong> 1라운드 65구 | 8강 80구 | 준결승/결승 95구</div>
+                        <div class="rule-item">• <strong>승부치기:</strong> 9회 무승부 시 10회부터 무사 1, 2루 시작</div>
+                        <div class="rule-item">• <strong>콜드게임:</strong> 5회 15점 차, 7회 10점 차 이상 (결승 제외)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 💡 경기 대진/중계 팝업 모달 -->
+    <div id="match-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div id="modal-date-title" class="modal-title">⚾ Match Schedule</div>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div id="modal-match-list"></div>
+        </div>
+    </div>
+
+    <!-- ⚾ 마이팀 리그별 다중 선택 팝업 모달 -->
+    <div id="my-team-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width:550px;">
+            <div class="modal-header">
+                <div class="modal-title">⚾ 마이팀 선택 (리그별 다중 선택 가능)</div>
+                <button class="modal-close" onclick="closeMyTeamModal()">✕</button>
+            </div>
+            <div id="my-team-checklist" style="display:flex; flex-direction:column; gap:12px;"></div>
+            <div style="margin-top:20px; text-align:right;">
+                <button onclick="saveMyTeams()" style="padding:10px 22px; background:var(--accent-color); color:#fff; border:none; border-radius:8px; font-weight:900; cursor:pointer;">⚾ 선택 저장 및 적용</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = null;
+        let isAllCollapsed = false;
+
+        let currCalYear = 2026;
+        let currCalMonth = 11;
+        let dayEventsMap = {};
+
+        const TEAMS_BY_LEAGUE = {
+            "KBO": ["KIA 타이거즈", "삼성 라이온즈", "LG 트윈스", "두산 베어스", "SSG 랜더스", "KT 위즈", "한화 이글스", "NC 다이노스", "롯데 자이언츠", "키움 히어로즈"],
+            "MLB": [
+                "NYY (뉴욕 양키스)", "BOS (레드삭스)", "BAL (볼티모어)", "TB (탬파베이)", "TOR (토론토)",
+                "CLE (클리블랜드)", "KC (캔자스시티)", "DET (디트로이트)", "MIN (미네소타)", "CWS (화이트삭스)",
+                "HOU (휴스턴)", "TEX (텍사스)", "SEA (시애틀)", "ATH (오클랜드)", "LAA (에인절스)",
+                "LAD (LA 다저스)", "SD (샌디에이고)", "SF (샌프란시스코)", "ARI (애리조나)", "COL (콜로라도)",
+                "ATL (애틀랜타)", "PHI (필라델피아)", "NYM (뉴욕 메츠)", "MIA (마이애미)", "WSH (워싱턴)",
+                "MIL (밀워키)", "CHC (시카고 컵스)", "STL (세인트루이스)", "CIN (신시내티)", "PIT (피츠버그)"
+            ],
+            "NPB": [
+                "요미우리 자이언츠", "한신 타이거스", "요코하마 DeNA 베이스타스", 
+                "히로시마 도요 카프", "도쿄 야쿠르트 스왈로스", "주니치 드래곤즈",
+                "후쿠오카 소프트뱅크 호크스", "홋카이도 닛폰햄 파이터스", "지바 롯데 마린스", 
+                "오릭스 버팔로즈", "도호쿠 라쿠텐 골든이글스", "사이타마 세이부 라이온즈"
+            ],
+            "INTL": ["대한민국 🇰🇷", "일본 🇯🇵", "미국 🇺🇸", "대만 🇹🇼", "도미니카 🇩🇴", "호주 🇦🇺", "U-23 대표팀 🇰🇷"],
+            "AMA": ["서울권 고교", "경기/인천권 고교", "경상권 고교", "전라/충청권 고교"]
+        };
+
+        const STAT_DESCRIPTIONS = {
+            "AVG": "타율 (AVG): 타수 대비 안타 수 (기본 타격 정확도)",
+            "HR": "홈런 (HR): 담장을 넘긴 안타 수",
+            "RBI": "타점 (RBI): 타석에서 주자를 불러들여 만든 득점 수",
+            "OPS": "출루율 + 장타율: 타자의 전반적인 생산성을 측정하는 지표",
+            "WAR": "대체 선수 대비 승리 기여도: 선수가 팀 승리에 기여한 종합 가치",
+            "wRC+": "조정 득점 창출력: 100이 리그 평균. 구장/리그 환경을 보정한 득점 창출 능력",
+            "ISO": "순장타율 (장타율-타율): 장타 전용 순수 파워 수치",
+            "BABIP": "인플레이 타구 타율: 삼진/홈런 제외 안타 확률 (운/수비 영향)",
+            "BB/K": "볼넷/삼진 비: 타자의 선구안과 인내심 지표",
+            "SB%": "도루 성공률: 시도 대비 성공 비율",
+            "ERA": "평균자책점: 9이닝당 내준 자책점 수치",
+            "승-패": "투수가 기록한 승리 및 패전 수",
+            "세이브": "리드를 유지하고 경기를 마무리한 횟수",
+            "WHIP": "이닝당 출루 허용률: (피안타+볼넷)/이닝",
+            "탈삼진": "투수가 삼진으로 아웃을 잡은 총 횟수",
+            "FIP": "수비 무관 평균자책점: 피홈런, 볼넷, 삼진만으로 계산한 투수 순수 능력",
+            "ERA+": "조정 평균자책점: 100이 리그 평균. 구장/리그 보정 (높을수록 우수)",
+            "K/9": "9이닝당 평균 탈삼진 개수",
+            "BB/9": "9이닝당 평균 볼넷 허용 개수",
+            "QS": "퀄리티 스타트: 선발 6이닝 이상 3자책 이하 투구 횟수"
+        };
+
+        function showStatDesc(key) {
+            const desc = STAT_DESCRIPTIONS[key];
+            if (desc) alert(`ℹ️ [${key}] 용어 설명:\n\n${desc}`);
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            const themeBtn = document.getElementById('theme-btn');
+            if (themeBtn) themeBtn.innerText = savedTheme === 'dark' ? '☀️' : '🌙';
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            const themeBtn = document.getElementById('theme-btn');
+            if (themeBtn) themeBtn.innerText = newTheme === 'dark' ? '☀️' : '🌙';
+        }
+
+        function getSavedMyTeams() {
+            try {
+                return JSON.parse(localStorage.getItem('myTeams') || '[]');
+            } catch(e) {
+                return [];
+            }
+        }
+
+        function openMyTeamModal() {
+            const container = document.getElementById('my-team-checklist');
+            const savedTeams = getSavedMyTeams();
+            
+            let html = '';
+            const leagueNames = {
+                "KBO": "🇰🇷 KBO 리그 1군 구단",
+                "MLB": "🇺🇸 MLB 메이저리그 구단",
+                "NPB": "🇯🇵 NPB 일본프로야구 구단",
+                "INTL": "🏆 국가대표팀 목록",
+                "AMA": "🏫 고교야구 / 아마추어 권역"
+            };
+
+            for (const [leagueKey, teams] of Object.entries(TEAMS_BY_LEAGUE)) {
+                html += `
+                    <div style="border:1px solid var(--border-color); border-radius:8px; padding:12px; background:var(--bg-color);">
+                        <div style="font-weight:900; font-size:14px; margin-bottom:8px; color:var(--accent-color);">${leagueNames[leagueKey]}</div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                            ${teams.map(t => {
+                                const isChecked = savedTeams.some(st => t.includes(st) || st.includes(t)) ? 'checked' : '';
+                                const cleanVal = t.split(' ')[0];
+                                return `
+                                    <label style="font-size:13px; font-weight:700; cursor:pointer; background:var(--card-bg); padding:6px 10px; border-radius:6px; border:1px solid var(--border-color); display:flex; align-items:center; gap:4px;">
+                                        <input type="checkbox" value="${cleanVal}" ${isChecked}>
+                                        <span>${t}</span>
+                                    </label>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+            document.getElementById('my-team-modal').classList.add('active');
+        }
+
+        function closeMyTeamModal() {
+            document.getElementById('my-team-modal').classList.remove('active');
+        }
+
+        function saveMyTeams() {
+            const checkboxes = document.querySelectorAll('#my-team-checklist input[type="checkbox"]:checked');
+            const selectedTeams = Array.from(checkboxes).map(cb => cb.value);
+            localStorage.setItem('myTeams', JSON.stringify(selectedTeams));
+            closeMyTeamModal();
+            renderScores();
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-panel, .nav-tab-btn').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(tabId);
+            if (target) target.classList.add('active');
+            if (btn) btn.classList.add('active');
+        }
+
+        function toggleElem(bodyId, arrowId) {
+            const bodyElem = document.getElementById(bodyId);
+            const arrowElem = document.getElementById(arrowId);
+            if (bodyElem) bodyElem.classList.toggle('collapsed');
+            if (arrowElem) arrowElem.classList.toggle('collapsed-arrow');
+        }
+
+        function toggleAllLeagues() {
+            isAllCollapsed = !isAllCollapsed;
+            document.querySelectorAll('#scores-container .accordion-body, #scores-container .sub-league-body').forEach(el => {
+                if (isAllCollapsed) el.classList.add('collapsed');
+                else el.classList.remove('collapsed');
+            });
+        }
+
+        async function fetchScores() {
+            try {
+                const resScores = await fetch('/api/scores/integrated');
+                rawData = await resScores.json();
+            } catch (err) {}
+            renderScores();
+            renderCalendar();
+            renderHOF();
+        }
+
+        function renderScores() {
+            if (!rawData) return;
+            const myTeams = getSavedMyTeams();
+            const scoresContainer = document.getElementById('scores-container');
+            if (!scoresContainer) return;
+            
+            scoresContainer.innerHTML = rawData.leagues.map(league => {
+                return `
+                <div class="accordion-card">
+                    <div class="accordion-header" onclick="toggleElem('league-body-${league.id}', 'league-arrow-${league.id}')">
+                        <div class="accordion-title">
+                            <span id="league-arrow-${league.id}" class="arrow-icon">▼</span>
+                            <span>${league.name}</span>
+                        </div>
+                        <a href="${league.live_link}" target="_blank" class="btn-live-link" onclick="event.stopPropagation();">📺 실시간 중계 ➔</a>
+                    </div>
+                    
+                    <div id="league-body-${league.id}" class="accordion-body">
+                        <div class="news-box">
+                            <strong>🔥 실시간 라이브 뉴스 RSS</strong>
+                            ${league.news.map(n => `<a href="${n.link}" target="_blank">📡 ${n.title}</a>`).join('')}
+                        </div>
+
+                        ${league.sub_leagues ? league.sub_leagues.map(sub => `
+                            <div class="sub-league-card">
+                                <div class="sub-league-header" onclick="toggleElem('sub-body-${sub.id}', 'sub-arrow-${sub.id}')">
+                                    <span>
+                                        <span id="sub-arrow-${sub.id}" class="arrow-icon">▼</span>
+                                        ${sub.name}
+                                    </span>
+                                    <a href="${sub.live_link}" target="_blank" style="font-size:11px; color:var(--accent-color); text-decoration:none;" onclick="event.stopPropagation();">순위/기록 ➔</a>
+                                </div>
+                                
+                                <div id="sub-body-${sub.id}" class="sub-league-body">
+                                    ${sub.divisions.map(div => `
+                                        <div class="tier-header" onclick="toggleElem('div-teams-${div.id}', 'div-arrow-${div.id}')">
+                                            <span>
+                                                <span id="div-arrow-${div.id}" class="arrow-icon">▼</span>
+                                                ${div.div_name}
+                                            </span>
+                                        </div>
+                                        <div id="div-teams-${div.id}" class="team-grid">
+                                            ${div.teams.map(teamName => {
+                                                let isMyTeam = myTeams.some(t => teamName.includes(t) || t.includes(teamName));
+                                                return `<div class="team-badge ${isMyTeam ? 'my-team' : ''}">${isMyTeam ? '⚾ ' : ''}${teamName}</div>`;
+                                            }).join('')}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('') : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function renderHOF() {
+            try {
+                const res = await fetch('/api/hof');
+                const data = await res.json();
+                if (data.status === 'success') {
+                    const kboContainer = document.getElementById('hof-kbo-container');
+                    if (kboContainer) {
+                        kboContainer.innerHTML = data.kbo_retired.map(item => `
+                            <div class="hof-card">
+                                <div class="hof-team">${item.team}</div>
+                                <div>${item.numbers.map(num => `<span class="hof-num-tag">${num}</span>`).join('')}</div>
+                            </div>
+                        `).join('');
+                    }
+
+                    const npbContainer = document.getElementById('hof-npb-container');
+                    if (npbContainer) {
+                        npbContainer.innerHTML = data.npb_retired.map(item => `
+                            <div class="hof-card">
+                                <div class="hof-team">${item.team}</div>
+                                <div>${item.numbers.map(num => `<span class="hof-num-tag">${num}</span>`).join('')}</div>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch(e) {}
+        }
+
+        function changeMonth(delta) {
+            currCalMonth += delta;
+            if (currCalMonth > 12) {
+                currCalMonth = 1;
+                currCalYear += 1;
+            } else if (currCalMonth < 1) {
+                currCalMonth = 12;
+                currCalYear -= 1;
+            }
+            renderCalendar();
+        }
+
+        function onCalLeagueChange() {
+            const league = document.getElementById('cal-league-filter').value;
+            const teamSelect = document.getElementById('cal-team-filter');
+            if (league === 'ALL' || !TEAMS_BY_LEAGUE[league]) {
+                teamSelect.innerHTML = '<option value="ALL">⚾ 전체 구단 / 국가</option>';
+            } else {
+                teamSelect.innerHTML = '<option value="ALL">⚾ 전체 구단 / 국가</option>' + 
+                    TEAMS_BY_LEAGUE[league].map(t => `<option value="${t}">${t}</option>`).join('');
+            }
+            renderCalendar();
+        }
+
+        /* 🎨 캘린더 이벤트 카드 동적 리그 클래스 부여 */
+        async function renderCalendar() {
+            const leagueVal = document.getElementById('cal-league-filter') ? document.getElementById('cal-league-filter').value : 'ALL';
+            const teamVal = document.getElementById('cal-team-filter') ? document.getElementById('cal-team-filter').value : 'ALL';
+            const grid = document.getElementById('calendar-grid');
+            const titleElem = document.getElementById('cal-title-date');
+            if (titleElem) titleElem.innerText = `🗓️ ${currCalYear}년 ${currCalMonth}월`;
+            if (!grid) return;
+
+            try {
+                const res = await fetch(`/api/schedules/calendar?year=${currCalYear}&month=${currCalMonth}&league=${leagueVal}&team=${encodeURIComponent(teamVal)}`);
+                const calInfo = await res.json();
+
+                grid.innerHTML = '';
+                dayEventsMap = {};
+
+                for (let i = 0; i < calInfo.first_weekday; i++) {
+                    grid.innerHTML += `<div class="cal-cell" style="opacity:0.15; cursor:default;"></div>`;
+                }
+
+                for (let day = 1; day <= calInfo.total_days; day++) {
+                    const dayStr = day < 10 ? `0${day}` : `${day}`;
+                    const monthStr = calInfo.month < 10 ? `0${calInfo.month}` : `${calInfo.month}`;
+                    const fullDate = `${calInfo.year}-${monthStr}-${dayStr}`;
+
+                    const matchedEvents = calInfo.events.filter(ev => ev.date === fullDate);
+                    dayEventsMap[day] = matchedEvents;
+
+                    let eventsHtml = '';
+                    if (matchedEvents.length === 0) {
+                        eventsHtml = `<div class="cal-no-event">예정된 일정이 없습니다</div>`;
+                    } else {
+                        eventsHtml = matchedEvents.slice(0, 2).map(ev => {
+                            const lClass = `league-${(ev.league || 'kbo').toLowerCase()}`;
+                            return `<div class="cal-event ${lClass}">${ev.title}</div>`;
+                        }).join('');
+                        
+                        if (matchedEvents.length > 2) {
+                            eventsHtml += `<div style="font-size:10px; font-weight:800; color:var(--accent-color); margin-top:2px;">+${matchedEvents.length - 2}개 더보기</div>`;
+                        }
+                    }
+
+                    grid.innerHTML += `
+                        <div class="cal-cell" onclick="openDayModal(${day}, '${fullDate}')">
+                            <div class="cal-date">${day}일</div>
+                            ${eventsHtml}
+                        </div>
+                    `;
+                }
+            } catch(e) {}
+        }
+
+        function openDayModal(day, fullDate) {
+            const events = dayEventsMap[day] || [];
+            document.getElementById('modal-date-title').innerText = `⚾ ${fullDate} 경기 대진 목록 (${events.length}개)`;
+            const listDiv = document.getElementById('modal-match-list');
+
+            if (events.length === 0) {
+                listDiv.innerHTML = `<div style="text-align:center; padding:25px; color:var(--text-sub); font-weight:700;">예정된 일정이 없습니다.</div>`;
+            } else {
+                listDiv.innerHTML = events.map(ev => `
+                    <div class="match-card">
+                        <div>
+                            <span class="match-league-tag">${ev.sub_league || ev.league}</span>
+                            <div style="font-size:15px; font-weight:900;">${ev.title}</div>
+                            ${ev.stadium ? `<div class="match-stadium-tag">📍 ${ev.stadium}</div>` : ''}
+                        </div>
+                        <a href="${ev.link}" target="_blank" class="btn-live-link">📺 경기 중계/기록 보기</a>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('match-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('match-modal').classList.remove('active');
+        }
+
+        async function searchPlayer() {
+            const inputElem = document.getElementById('player-search');
+            if (!inputElem) return;
+            const input = inputElem.value.trim();
+            const resultDiv = document.getElementById('search-result');
+            if (!input) {
+                resultDiv.innerHTML = '<div style="color:var(--text-sub); font-size:13px; margin-bottom:15px;">검색할 선수 이름을 입력해주세요.</div>';
+                return;
+            }
+            
+            const res = await fetch(`/api/player/${encodeURIComponent(input)}`);
+            const data = await res.json();
+            
+            if (data.status === 'success') {
+                const s = data.stats;
+                const links = data.links;
+                
+                let statsHtml = '';
+                if (s.type === '투수') {
+                    statsHtml = `
+                        <div class="stat-card-item" onclick="showStatDesc('ERA')"><div class="stat-val">${s.era}</div><div class="stat-lbl">ERA ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('승-패')"><div class="stat-val">${s.wins}승 ${s.losses}패</div><div class="stat-lbl">승-패 ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('세이브')"><div class="stat-val">${s.saves}</div><div class="stat-lbl">세이브 ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('WHIP')"><div class="stat-val">${s.whip}</div><div class="stat-lbl">WHIP ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('탈삼진')"><div class="stat-val">${s.so}</div><div class="stat-lbl">탈삼진 ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('FIP')"><div class="stat-val">${s.fip}</div><div class="stat-lbl">FIP ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('ERA+')"><div class="stat-val">${s.era_plus}</div><div class="stat-lbl">ERA+ ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('K/9')"><div class="stat-val">${s.k9}</div><div class="stat-lbl">K/9 ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('BB/9')"><div class="stat-val">${s.bb9}</div><div class="stat-lbl">BB/9 ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('QS')"><div class="stat-val">${s.qs}회</div><div class="stat-lbl">QS ℹ️</div></div>
+                    `;
+                } else {
+                    statsHtml = `
+                        <div class="stat-card-item" onclick="showStatDesc('AVG')"><div class="stat-val">${s.avg}</div><div class="stat-lbl">타율 (AVG) ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('HR')"><div class="stat-val">${s.hr}</div><div class="stat-lbl">홈런 (HR) ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('RBI')"><div class="stat-val">${s.rbi}</div><div class="stat-lbl">타점 (RBI) ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('OPS')"><div class="stat-val">${s.ops}</div><div class="stat-lbl">OPS ℹ️</div></div>
+                        <div class="stat-card-item" onclick="showStatDesc('WAR')"><div class="stat-val">${s.war}</div><div class="stat-lbl">WAR ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('wRC+')"><div class="stat-val">${s.wrc_plus}</div><div class="stat-lbl">wRC+ ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('ISO')"><div class="stat-val">${s.iso}</div><div class="stat-lbl">ISO ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('BABIP')"><div class="stat-val">${s.babip}</div><div class="stat-lbl">BABIP ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('BB/K')"><div class="stat-val">${s.bb_k}</div><div class="stat-lbl">BB/K ℹ️</div></div>
+                        <div class="stat-card-item highlight-stat" onclick="showStatDesc('SB%')"><div class="stat-val">${s.sb_pct}</div><div class="stat-lbl">도루% (SB%) ℹ️</div></div>
+                    `;
+                }
+
+                resultDiv.innerHTML = `
+                    <div class="player-stat-box">
+                        <div class="player-header">
+                            <div>
+                                <span style="font-size:20px; font-weight:900;">${data.name}</span>
+                                <span style="font-size:13px; color:var(--text-sub); margin-left:8px;">${s.team} | ${s.pos}</span>
+                            </div>
+                            <span style="font-size:11px; background:var(--accent-color); color:#fff; padding:4px 8px; border-radius:4px; font-weight:800;">💡 카드 터치 시 스탯 설명</span>
+                        </div>
+                        <div class="stat-grid-extended">${statsHtml}</div>
+                        
+                        <div class="stat-links">
+                            <a href="${links.statiz}" target="_blank" class="stat-link-btn">📊 스탯티즈 상세보기</a>
+                            <a href="${links.kbo}" target="_blank" class="stat-link-btn">⚾ KBO 공식 기록실</a>
+                            <a href="${links.mlb}" target="_blank" class="stat-link-btn">🇺🇸 MLB Savant</a>
+                            <a href="${links.naver}" target="_blank" class="stat-link-btn">📰 네이버 인물 정보</a>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(err => console.log(err));
+            });
+        }
+
+        initTheme();
+        onCalLeagueChange();
+        fetchScores();
+    </script>
+</body>
+</html>
