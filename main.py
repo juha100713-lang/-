@@ -207,6 +207,18 @@ def service_worker():
         return FileResponse("sw.js", media_type="application/javascript")
     return Response(content="// Service Worker Fallback", media_type="application/javascript")
 
+@app.get("/icon.svg")
+def app_icon():
+    svg_content = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="110" fill="#0f172a"/>
+      <circle cx="256" cy="256" r="185" fill="#ffffff"/>
+      <path d="M135 115 C 210 190, 210 322, 135 397" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round"/>
+      <path d="M377 115 C 302 190, 302 322, 377 397" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round"/>
+      <path d="M148 145 L170 135 M168 180 L192 175 M178 218 L204 218 M178 256 L204 256 M178 294 L204 294 M168 332 L192 337 M148 367 L170 377" stroke="#ef4444" stroke-width="10" stroke-linecap="round"/>
+      <path d="M364 145 L342 135 M344 180 L320 175 M334 218 L308 218 M334 256 L308 256 M334 294 L308 294 M344 332 L320 337 M364 367 L342 377" stroke="#ef4444" stroke-width="10" stroke-linecap="round"/>
+    </svg>"""
+    return Response(content=svg_content, media_type="image/svg+xml")
+
 @app.get("/manifest.json")
 def manifest():
     return JSONResponse(content={
@@ -218,14 +230,16 @@ def manifest():
         "theme_color": "#0f172a",
         "icons": [
             {
-                "src": "https://cdn-icons-png.flaticon.com/512/3309/3309931.png",
+                "src": "/icon.svg",
                 "sizes": "192x192",
-                "type": "image/png"
+                "type": "image/svg+xml",
+                "purpose": "any maskable"
             },
             {
-                "src": "https://cdn-icons-png.flaticon.com/512/3309/3309931.png",
+                "src": "/icon.svg",
                 "sizes": "512x512",
-                "type": "image/png"
+                "type": "image/svg+xml",
+                "purpose": "any maskable"
             }
         ]
     })
